@@ -38,7 +38,7 @@ export default {
     }
 
     if (path === "/api/hit" && req.method === "POST") {
-      // Pageview beacon: small JSON body, deduplicated per (day, visitor hash, path) by the dashboard query.
+      // Pageview beacon: one insert per call. Counts are raw rows and are not deduplicated.
       let body = {};
       try {
         body = await req.json();
