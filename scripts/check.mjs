@@ -5,6 +5,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE = process.argv[2] || "https://globalnet.loc.cc";
 const PORT = 9333;
+const api = await (await fetch(BASE + "/api/colos.json")).json();
+const N = api.length;
+const mapped = api.filter((c) => typeof c.lat === "number" && typeof c.lon === "number").length;
+const hasText = (c, q) => [c.code, c.city, c.country, c.region].join(" ").toLowerCase().includes(q);
 const chrome = spawn("/usr/bin/google-chrome", [
   "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
   `--remote-debugging-port=${PORT}`, "--user-data-dir=/tmp/gn-check-profile", "about:blank",
@@ -86,12 +90,23 @@ const home = await evalJs(`(() => ({
   whereami: document.getElementById("wa").textContent,
   me: !!document.querySelector(".map a.me"),
   beacon: [...document.scripts].some(s => s.textContent.includes("sendBeacon")),
+  cookie: document.cookie,
+  external: [...document.scripts].filter(s => s.src).length + document.querySelectorAll("link").length
+    + performance.getEntriesByType("resource").filter(e => new URL(e.name).origin !== location.origin).length,
+  externalList: [...document.scripts].filter(s => s.src).map(s => s.src)
+    .concat(performance.getEntriesByType("resource").map(e => e.name).filter(n => new URL(n).origin !== location.origin)),
 }))()`);
-check("home: 346 map dots", home.dots === 346, `dots=${home.dots}`);
-check("home: 346 table rows", home.rows === 346, `rows=${home.rows}`);
+check("home: one map dot per mapped colo", home.dots === mapped, `dots=${home.dots} mapped=${mapped}`);
+check("home: one table row per colo", home.rows === N, `rows=${home.rows} colos=${N}`);
 check("home: whereami resolved", /You appear to be in [A-Z]{3}/.test(home.whereami), home.whereami.trim());
 check("home: visitor colo highlighted on map", home.me, `me=${home.me}`);
 check("home: beacon injected", home.beacon, `beacon=${home.beacon}`);
+// Cloudflare may inject its own Web Analytics script at the edge (static.cloudflareinsights.com)
+// when the zone has it on. The site itself loads no external assets, so allow only that host here.
+const allowedExternal = (u) => u.startsWith("https://static.cloudflareinsights.com/");
+const siteExternal = home.externalList.filter((u) => !allowedExternal(u));
+check("home: no cookies, no external requests", home.cookie === "" && siteExternal.length === 0,
+  `cookie="${home.cookie}" external=${home.external} siteExternal=${JSON.stringify(siteExternal)}`);
 
 // --- 2. filter interaction ---
 const filtered = await evalJs(`(() => {
@@ -105,15 +120,18 @@ const filtered = await evalJs(`(() => {
   r.value = ""; r.dispatchEvent(new Event("change"));
   return out;
 })()`);
-check("filter: 'Hong' narrows rows", filtered.n >= 1 && filtered.n <= 5, `n=${filtered.n} :: ${filtered.text}`);
-check("filter: region=Asia narrows rows", filtered.region > 0 && filtered.region < 346, `n=${filtered.region}`);
+const expectHong = api.filter((c) => hasText(c, "hong")).length;
+const expectAsia = api.filter((c) => c.region === "Asia").length;
+check("filter: 'Hong' shows matching rows only", filtered.n === expectHong, `n=${filtered.n} expected=${expectHong} :: ${filtered.text}`);
+check("filter: region=Asia shows matching rows only", filtered.region === expectAsia && expectAsia < N, `n=${filtered.region} expected=${expectAsia}`);
 
 // --- 3. click map dot navigates ---
 await evalJs(`document.querySelector('.map a[data-code="HKG"]').dispatchEvent(new MouseEvent("click", {bubbles:true}))`);
 await sleep(1200);
-const hkg = await evalJs(`({ url: location.pathname, h1: document.querySelector("h1")?.textContent, near: document.querySelectorAll("ul.near li").length, hasNearest: document.body.textContent.includes("Nearest colos") })`);
+const hkg = await evalJs(`({ url: location.pathname, h1: document.querySelector("h1")?.textContent, near: document.querySelectorAll("ul.near li").length, text: document.body.textContent })`);
 check("map click: navigates to /c/HKG/", hkg.url === "/c/HKG/", `url=${hkg.url}`);
 check("colo page: heading + nearest list", /Hong Kong/.test(hkg.h1 || "") && hkg.near >= 5, `h1="${hkg.h1}" nearItems=${hkg.near}`);
+check("colo page: no undefined or NaN", !/undefined|NaN/.test(hkg.text), "HKG page text clean");
 
 // --- 4. beacon actually lands in D1 (real browser navigation from above should have fired one) ---
 await sleep(1500);
@@ -129,13 +147,36 @@ const st = await evalJs(`({ tables: document.querySelectorAll("#app table").leng
 check("stats page: renders tables from API", st.tables >= 2 && /pageviews/.test(st.text), `tables=${st.tables} h2=${JSON.stringify(st.h2)}`);
 
 // --- 6. API + 404 ---
-const api = await (await fetch(BASE + "/api/colos.json")).json();
-check("api: colos.json 346 entries", Array.isArray(api) && api.length === 346, `len=${api.length}`);
+const incomplete = api.filter((c) => !c.code || !c.name || !c.city || !c.country || !c.cca2 || !c.region
+  || (c.lat === undefined) !== (c.lon === undefined));
+check("api: colos.json records complete", Array.isArray(api) && incomplete.length === 0, `len=${N} incomplete=${incomplete.length}`);
 const r404 = await fetch(BASE + "/definitely-not-here");
 const t404 = await r404.text();
 check("404: custom page served", r404.status === 404 && t404.includes("Back to all colos"), `status=${r404.status}`);
-const wa = await (await fetch(BASE + "/api/whereami")).json();
+const waRes = await fetch(BASE + "/api/whereami");
+const wa = await waRes.json();
 check("whereami: returns colo", !!wa.colo && !!wa.country, JSON.stringify({ colo: wa.colo, country: wa.country }));
+const statsRes = await fetch(BASE + "/api/stats?days=7");
+const hitRes = await fetch(BASE + "/api/hit", { method: "POST", headers: { "user-agent": "curl/8.0" }, body: "{}" });
+const noStore = [waRes, statsRes, hitRes].map((r) => r.headers.get("cache-control"));
+check("api: responses set cache-control no-store", hitRes.status === 204 && noStore.every((v) => v === "no-store"),
+  `status=${hitRes.status} headers=${JSON.stringify(noStore)}`);
+
+// --- 6b. colo without coordinates still renders cleanly ---
+const noCoord = api.find((c) => c.lat === undefined);
+if (noCoord) {
+  await goto(BASE + "/c/" + noCoord.code + "/");
+  await sleep(600);
+  const nc = await evalJs(`({ text: document.body.textContent, h1: document.querySelector("h1")?.textContent })`);
+  check("colo without coordinates: clean page", !/undefined|NaN/.test(nc.text) && /Not available upstream/.test(nc.text), `code=${noCoord.code} h1="${nc.h1}"`);
+}
+
+// --- 6c. static HTML stays self-contained ---
+const htmlFiles = ["/", "/c/HKG/", "/c/ACX/", "/stats/", "/definitely-not-here"];
+const pages = await Promise.all(htmlFiles.map(async (u) => ({ u, status: (await fetch(BASE + u)).status, t: await (await fetch(BASE + u)).text() })));
+const badHtml = pages.filter(({ t }) => /undefined|NaN/.test(t)
+  || /<script[^>]+src=|<link[^>]+rel=["']?stylesheet|https?:\/\/(?!globalnet\.loc\.cc|github\.com|www\.openstreetmap\.org|www\.sitemaps\.org)/.test(t));
+check("static pages: no undefined, no external assets", badHtml.length === 0, `bad=${JSON.stringify(badHtml.map((p) => p.u))}`);
 
 // --- 7. console errors on home ---
 await goto(BASE + "/");

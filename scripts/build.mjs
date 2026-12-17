@@ -7,7 +7,26 @@ const OUT = new URL("../dist", import.meta.url).pathname;
 const SITE = "https://globalnet.loc.cc";
 
 const colos = await (await fetch(SRC)).json();
-const list = Object.entries(colos).map(([code, v]) => ({ code, ...v })).sort((a, b) => a.code.localeCompare(b.code));
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+// Reverse lookup: country display name -> cca2 (e.g. Kosovo -> XK).
+const cca2ByName = new Map();
+for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+  const cc = String.fromCharCode(a, b);
+  let n = "";
+  try { n = regionNames.of(cc); } catch {}
+  if (n && !cca2ByName.has(n.toLowerCase())) cca2ByName.set(n.toLowerCase(), cc);
+}
+// Upstream leaves city, country, cca2, or coordinates empty for some records. Fill what can be derived.
+const norm = ([code, v]) => {
+  const name = String(v.name || "").trim();
+  const city = String(v.city || "").trim() || name.split(",")[0].trim();
+  const country = String(v.country || "").trim() || (v.cca2 ? regionNames.of(v.cca2) : "");
+  const cca2 = String(v.cca2 || "").trim() || cca2ByName.get(country.toLowerCase()) || "";
+  const hasCoords = Number.isFinite(v.lat) && Number.isFinite(v.lon);
+  return { code, name, city, country, cca2, region: String(v.region || "").trim(), ...(hasCoords ? { lat: v.lat, lon: v.lon } : {}) };
+};
+const list = Object.entries(colos).map(norm).sort((a, b) => a.code.localeCompare(b.code));
+const mapped = list.filter((c) => c.lat !== undefined);
 const builtAt = new Date().toISOString();
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -17,7 +36,7 @@ const MW = 1000, MH = 400, LAT0 = 84, LAT1 = -56;
 const px = (c) => ({ x: ((c.lon + 180) / 360) * MW, y: ((LAT0 - c.lat) / (LAT0 - LAT1)) * MH });
 
 const mapSvg = () => {
-  const dots = list.map((c) => {
+  const dots = mapped.map((c) => {
     const { x, y } = px(c);
     return `<a href="/c/${c.code}/" class="p" data-code="${c.code}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2"><title>${esc(c.city)} (${c.code})</title></circle></a>`;
   }).join("");
@@ -33,7 +52,7 @@ const distKm = (a, b) => {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
   return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)));
 };
-const nearest = (c, n) => list.filter((x) => x.code !== c.code).map((x) => ({ x, km: distKm(c, x) })).sort((a, b) => a.km - b.km).slice(0, n);
+const nearest = (c, n) => c.lat === undefined ? [] : mapped.filter((x) => x.code !== c.code).map((x) => ({ x, km: distKm(c, x) })).sort((a, b) => a.km - b.km).slice(0, n);
 const sameCountry = (c) => list.filter((x) => x.code !== c.code && x.cca2 === c.cca2);
 
 const css = `
@@ -98,13 +117,21 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(join(OUT, "c"), { recursive: true });
 await mkdir(join(OUT, "api"), { recursive: true });
 await writeFile(join(OUT, "index.html"), page("Cloudflare Colos", indexBody, "/", `List of all ${list.length} Cloudflare edge data centers (colos) with location, region and coordinates.`));
-await writeFile(join(OUT, "api", "colos.json"), JSON.stringify(list.map(({ code, name, city, country, cca2, region, lat, lon }) => ({ code, name, city, country, cca2, region, lat, lon })), null, 2));
+await writeFile(join(OUT, "api", "colos.json"), JSON.stringify(list.map(({ code, name, city, country, cca2, region, lat, lon }) => ({ code, name, city, country, cca2, region, ...(lat === undefined ? {} : { lat, lon }) })), null, 2));
 
 for (const c of list) {
   const dir = join(OUT, "c", c.code);
   await mkdir(dir, { recursive: true });
   const near = nearest(c, 5);
   const same = sameCountry(c);
+  const coords = c.lat === undefined
+    ? `<dt>Coordinates</dt><dd>Not available upstream</dd>`
+    : `<dt>Coordinates</dt><dd>${c.lat}, ${c.lon}</dd>
+<dt>Map</dt><dd><a href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lon}#map=10/${c.lat}/${c.lon}">OpenStreetMap</a></dd>`;
+  const nearBlock = near.length
+    ? `<h2>Nearest colos</h2>
+<ul class="near">${near.map(({ x, km }) => `<li><a href="/c/${x.code}/"><code>${esc(x.code)}</code> ${esc(x.city)}, ${esc(x.country)}</a><span>${km.toLocaleString("en-US")} km</span></li>`).join("")}</ul>`
+    : `<h2>Nearest colos</h2><p class="sub">Distances need coordinates, and upstream has none for this colo.</p>`;
   const body = `<nav style="font-size:13px;margin-bottom:16px"><a href="/">← All colos</a></nav>
 <h1>${esc(c.city)} <code>${esc(c.code)}</code></h1>
 <p class="sub">${esc(c.name)}</p>
@@ -113,15 +140,14 @@ for (const c of list) {
 <dt>City</dt><dd>${esc(c.city)}</dd>
 <dt>Country</dt><dd>${esc(c.country)} (${esc(c.cca2)})</dd>
 <dt>Region</dt><dd>${esc(c.region)}</dd>
-<dt>Coordinates</dt><dd>${c.lat}, ${c.lon}</dd>
-<dt>Map</dt><dd><a href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lon}#map=10/${c.lat}/${c.lon}">OpenStreetMap</a></dd>
+${coords}
 <dt>JSON</dt><dd><a href="/api/colos.json">/api/colos.json</a> → code <code>${esc(c.code)}</code></dd>
 </dl>
-<h2>Nearest colos</h2>
-<ul class="near">${near.map(({ x, km }) => `<li><a href="/c/${x.code}/"><code>${esc(x.code)}</code> ${esc(x.city)}, ${esc(x.country)}</a><span>${km.toLocaleString("en-US")} km</span></li>`).join("")}</ul>
+${nearBlock}
 ${same.length ? `<h2>Other colos in ${esc(c.country)}</h2><ul class="near">${same.map((x) => `<li><a href="/c/${x.code}/"><code>${esc(x.code)}</code> ${esc(x.city)}</a><span>${x.region}</span></li>`).join("")}</ul>` : ""}
 ${footer}`;
-  await writeFile(join(dir, "index.html"), page(`${c.city} (${c.code}) — Cloudflare Colo`, body, `/c/${c.code}/`, `${c.city}, ${c.country} — Cloudflare colo ${c.code}, ${c.region}. Coordinates ${c.lat}, ${c.lon}.`));
+  const desc = `${c.city}, ${c.country} — Cloudflare colo ${c.code}, ${c.region}.` + (c.lat === undefined ? "" : ` Coordinates ${c.lat}, ${c.lon}.`);
+  await writeFile(join(dir, "index.html"), page(`${c.city} (${c.code}) — Cloudflare Colo`, body, `/c/${c.code}/`, desc));
 }
 
 await writeFile(join(OUT, "404.html"), page("Not found", `<h1>404</h1><p class="sub">No such colo. <a href="/">Back to all colos</a></p>`, "/404", "Not found"));

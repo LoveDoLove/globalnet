@@ -8,7 +8,7 @@ The build fetches this file on every run:
 
 	https://raw.githubusercontent.com/Netrvin/cloudflare-colo-list/main/DC-Colos.json
 
-The file is an object keyed by colo code. Each value has these fields:
+The file is an object keyed by colo code. Most values have these fields:
 
 | Field | Example | Meaning |
 | --- | --- | --- |
@@ -20,9 +20,16 @@ The file is an object keyed by colo code. Each value has these fields:
 | `lat` | `36.822201` | Latitude in degrees |
 | `lon` | `7.80917` | Longitude in degrees |
 
-The build adds the key as `code`, so the record becomes `{ code, name, city, country, cca2, region, lat, lon }`. It sorts all records by `code` with `localeCompare`. The upstream file is the only network call the build makes. If the fetch fails, the build stops and `dist/` is left as it was.
+Upstream fields are sometimes missing. The build normalizes each record:
 
-Current counts: 346 colos, 136 countries, 9 region labels. The region labels are free text from upstream and do not match a fixed list. For example, `India` appears under `Asia Pacific` and `Turkey` under `Europe`.
+- `city` falls back to the first comma-separated part of `name` (4 records).
+- `country` falls back to the English region name for `cca2` via `Intl.DisplayNames` (5 records).
+- `cca2` falls back to a reverse lookup of that same display-name table, so `Kosovo` resolves to `XK` (1 record).
+- `lat` and `lon` are kept only when both are present. 36 records have no coordinates; those records omit both fields from `/api/colos.json` and are left off the map and out of nearest lists.
+
+The build adds the key as `code`. The upstream file is the only network call the build makes. If the fetch fails, the build stops and `dist/` is left as it was.
+
+Current counts: 346 colos, 136 countries, 9 region labels, 310 colos with coordinates. The region labels are free text from upstream and do not match a fixed list. For example, `India` appears under `Asia Pacific` and `Turkey` under `Europe`.
 
 ## What the build writes
 
@@ -49,13 +56,13 @@ The map is an inline SVG with a `viewBox` of `0 0 1000 400`. It uses an equirect
 	x = (lon + 180) / 360 * 1000
 	y = (84 - lat) / (84 - (-56)) * 400
 
-Each colo becomes an `<a href="/c/<CODE>/" class="p">` that wraps a circle of radius 3.2. The `<title>` inside the circle shows the city and code. Hovering a dot enlarges it and changes its fill. The grid is 6 vertical lines and 4 horizontal lines.
+Each colo with coordinates becomes an `<a href="/c/<CODE>/" class="p">` that wraps a circle of radius 3.2. The `<title>` inside the circle shows the city and code. Hovering a dot enlarges it and changes its fill. The grid is 7 vertical lines and 4 horizontal lines.
 
 ## Colo pages
 
-Each colo page shows the code, city, country with its `cca2`, region, coordinates, an OpenStreetMap link, and a link to `/api/colos.json`. Below that are two lists:
+Each colo page shows the code, city, country with its `cca2`, region, and coordinates with an OpenStreetMap link and a link to `/api/colos.json`. A colo without coordinates shows `Not available upstream` instead. Below that are two lists:
 
-- **Nearest colos.** The 5 closest colos, sorted by distance. Distance uses the Haversine formula with an Earth radius of 6371 km, rounded to whole kilometers. The colo itself is excluded.
+- **Nearest colos.** The 5 closest colos with coordinates, sorted by distance. Distance uses the Haversine formula with an Earth radius of 6371 km, rounded to whole kilometers. The colo itself is excluded. A colo without coordinates gets a one-line note instead of this list.
 - **Other colos in the same country.** All other colos with the same `cca2`. The heading is omitted when the country has only one colo.
 
 The nearest list has one row for each of the 5 colos. The same-country list can be empty, which makes the `ul.near` item count 5 for single-colo countries and more than 5 otherwise.

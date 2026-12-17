@@ -16,7 +16,7 @@ The response has `cache-control: no-store`. The Worker also writes a `whereami` 
 
 ## POST /api/hit
 
-Records one pageview in the `hits` table and returns `204` with no body.
+Records one pageview in the `hits` table and returns `204` with no body and `cache-control: no-store`.
 
 	{ "path": "/c/HKG/", "ref": "https://news.ycombinator.com/" }
 
@@ -54,7 +54,7 @@ Every field except `days`, `totals`, `uaSplit`, and `botHits` excludes rows with
 
 ## GET /api/colos.json
 
-Returns the full colo list as a JSON array. Each entry has `code`, `name`, `city`, `country`, `cca2`, `region`, `lat`, and `lon`.
+Returns the full colo list as a JSON array. Each entry has `code`, `name`, `city`, `country`, `cca2`, and `region`. Entries with coordinates also have `lat` and `lon`; the 36 without coordinates omit both.
 
 ## Static pages
 

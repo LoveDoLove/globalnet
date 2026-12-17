@@ -1,13 +1,13 @@
 # Architecture
 
-globalnet has three parts: a build script, a static site, and a small Worker that serves the site and records pageviews.
+globalnet has three parts: a build script, a static site, and a small Worker that serves the API routes and records pageviews.
 
 ## Components
 
 | Component | File | Runs on | Role |
 | --- | --- | --- | --- |
 | Build script | `scripts/build.mjs` | Your machine or CI | Fetches colo data and writes `dist/` |
-| Worker | `src/index.js` | Cloudflare edge | Serves `/api/*` and hands every other request to static assets |
+| Worker | `src/index.js` | Cloudflare edge | Serves `/api/*` and hands unmatched requests to static assets |
 | Static assets | `dist/` | Cloudflare edge | HTML pages, `colos.json`, sitemap, robots file, 404 page |
 | Database | D1 `globalnet-analytics` | Cloudflare | One `hits` row per recorded pageview |
 | Browser check | `scripts/check.mjs` | Your machine | Drives headless Chrome through the live site |
@@ -23,13 +23,13 @@ Configuration lives in `wrangler.jsonc`:
 
 ## Request flow
 
-A request for `/`, `/c/HKG/`, `/stats/`, or `/api/colos.json` goes through the Worker first. The Worker checks the path against its three API routes. When no route matches, it calls `env.ASSETS.fetch(req)`, and Cloudflare serves the file from `dist/` with its own cache headers.
+Cloudflare serves a static file directly when the request path matches a file in `dist/` and does not call the Worker. Requests for `/api/*` and for paths with no matching file reach the Worker. The Worker answers the three API routes; anything else goes to `env.ASSETS.fetch(req)`.
 
-	Browser ──► Worker (src/index.js)
-	              ├─ /api/whereami  → JSON from request metadata
-	              ├─ /api/hit       → INSERT into D1 hits
-	              ├─ /api/stats     → SELECT from D1 hits
-	              └─ anything else  → ASSETS.fetch → dist/ file
+	Browser ──► /api/whereami  → JSON from request metadata
+	Browser ──► /api/hit       → INSERT into D1 hits
+	Browser ──► /api/stats     → SELECT from D1 hits
+	Browser ──► static file    → served from dist/ without Worker code
+	Browser ──► unknown path   → Worker → ASSETS.fetch → dist/404.html (404)
 
 Pages are static HTML with inline CSS and inline JavaScript. A page load sends one `POST /api/hit` beacon from the browser. The home page also sends one `GET /api/whereami` request. The stats page sends one `GET /api/stats` request.
 
@@ -60,4 +60,4 @@ The Worker is one file with no dependencies. It uses `Response.json`, `URL`, and
 - Static asset requests are free and not counted against the Worker request limit.
 - D1 writes are not batched. Each beacon is one `INSERT`.
 
-The site fits these limits because page views cost no Worker requests beyond the static asset fetch, and the API routes do one small query each. The `/api/hit` beacon is the only write.
+The site fits these limits because page views are served as static assets and cost no Worker requests. The only Worker work is the API routes: one small query each, and one write for `/api/hit`.

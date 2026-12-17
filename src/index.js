@@ -64,7 +64,7 @@ export default {
       } catch (e) {
         console.log(JSON.stringify({ event: "hit_error", message: String(e).slice(0, 200) }));
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
     }
 
     if (path === "/api/stats") {

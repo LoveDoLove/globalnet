@@ -32,7 +32,7 @@ The build fetches the upstream JSON on every run. There is no copy of the list i
 
 ### 3.3 No third parties
 
-Pages load no external scripts, fonts, or styles. Inline JavaScript sends the pageview beacon, filters the home table, and renders the stats page. The site sets no cookies. This keeps the page fast and keeps visitor data inside the site's own Cloudflare account.
+The generated pages reference no external scripts, fonts, or styles. Inline JavaScript sends the pageview beacon, filters the home table, and renders the stats page. The site sets no cookies. Cloudflare can inject its own zone-level Web Analytics script at the edge; that is a dashboard setting, not part of this repository. This keeps the page fast and keeps visitor data inside the site's own Cloudflare account.
 
 ### 3.4 Small enough to read in one sitting
 
@@ -57,7 +57,7 @@ The project has a build step, a static site, and a Worker.
 - **Build script.** Fetches the data, computes the map positions and nearest-neighbor distances, and writes every HTML page, the JSON API, the sitemap, the robots file, and the 404 page.
 - **Worker.** Routes three API paths. Every other request goes to static assets.
 - **D1.** One table, `hits`, with one row per pageview.
-- **Browser check.** Runs 17 checks against a live origin.
+- **Browser check.** Drives headless Chrome against a live origin and verifies the pages, the API routes, and the beacon path. `scripts/repo-check.mjs` verifies the repository side: no dependencies, docs numbers match the build, links resolve.
 
 See [architecture.md](architecture.md) for the request flow and configuration.
 
@@ -87,7 +87,7 @@ The result of matching the User-Agent against a fixed pattern and browser list. 
 
 ### 6.1 Data
 
-The build reads `DC-Colos.json` from `Netrvin/cloudflare-colo-list`. At the time of writing it holds 346 colos in 136 countries under 9 region labels. The build sorts by code and writes the records to `/api/colos.json` with eight fields.
+The build reads `DC-Colos.json` from `Netrvin/cloudflare-colo-list`. At the time of writing it holds 346 colos in 136 countries under 9 region labels. The build normalizes missing upstream fields, sorts by code, and writes the records to `/api/colos.json` with six fields, plus `lat` and `lon` for the 310 records that have coordinates.
 
 The map is an inline SVG using an equirectangular projection. Each dot is a link to its colo page, so the map works without JavaScript.
 
@@ -113,7 +113,7 @@ The Worker stores no IP address and no visitor identifier. The data cannot be jo
 
 ### 6.4 Performance and cost
 
-The site fits the Workers free plan. Page views are static asset requests, which are free and unlimited. API routes run one small query each. The whole output is about 1.9 MB across 352 files.
+The site fits the Workers free plan. Page views are static asset requests, which are free and unlimited. API routes run one small query each. The whole output is about 1.8 MB across 352 files.
 
 ### 6.5 Failure behavior
 
@@ -124,7 +124,7 @@ The site fits the Workers free plan. Page views are static asset requests, which
 
 ## 7. Privacy
 
-The site collects the minimum needed to count pageviews. It sets no cookies, loads no third-party scripts, and stores no IP address. Referrers are reduced to a host name. The stats page is public.
+The site collects the minimum needed to count pageviews. It sets no cookies, its HTML loads no third-party scripts (apart from Cloudflare's optional zone-level Web Analytics injection), and it stores no IP address. Referrers are reduced to a host name. The stats page is public.
 
 ## 8. Roadmap
 

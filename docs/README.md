@@ -1,6 +1,6 @@
 # Documentation
 
-This directory holds the project documentation. Start with the [README](../README.md) for an overview.
+Start with the [README](../README.md) for an overview.
 
 | Document | Purpose | Language |
 | --- | --- | --- |
@@ -19,8 +19,4 @@ This directory holds the project documentation. Start with the [README](../READM
 - `architecture.md`, `data-pipeline.md`, `analytics.md`, and `endpoints.md` are reference pages. Update them in the same commit as the code they describe.
 - `development.md` is a how-to. Every command in it must run as written.
 
-The counts in the docs (346 colos, 136 countries, 17 checks) come from the current build and check script. If you change the data source or the check script, update the counts with this command:
-
-	node -e 'const a=require("./dist/api/colos.json");console.log(a.length, new Set(a.map(x=>x.cca2)).size)'
-
-Run it after `npm run build`.
+Counts in the docs come from `dist/api/colos.json` and the build. If you change the data source or the build, run `npm run build`, then `node scripts/check.mjs`; the check fails when the docs' numbers and the site disagree.

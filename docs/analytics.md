@@ -1,6 +1,6 @@
 # Analytics
 
-The site counts pageviews with its own Worker and a D1 table. It does not use Cloudflare Web Analytics, cookies, or any third-party script.
+The site counts pageviews with its own Worker and a D1 table. Its own HTML loads no third-party scripts and sets no cookies. The zone's Cloudflare settings, not this repository, can still inject Cloudflare's automatic Web Analytics script (`static.cloudflareinsights.com/beacon.min.js`) at the edge; turn it off in the Cloudflare dashboard if the site should load nothing external. The browser check allows that one host and fails on any other external resource.
 
 ## Recording a pageview
 
@@ -21,7 +21,7 @@ The browser sends one `POST /api/hit` per page load. The body holds the path and
 | `ua_class` | TEXT | Browser class from the `User-Agent` header |
 | `is_bot` | INTEGER | `1` when `ua_class` is `bot`, otherwise `0` |
 
-The Worker returns `204` with no body, whether the insert succeeds or fails. When the insert throws, the Worker logs a `hit_error` event and the row is lost. A failed beacon never affects the page.
+The Worker returns `204` with no body and `cache-control: no-store`, whether the insert succeeds or fails. When the insert throws, the Worker logs a `hit_error` event and the row is lost. A failed beacon never affects the page.
 
 Rows are stored one per pageview. Nothing deduplicates them, so a reload counts again.
 
