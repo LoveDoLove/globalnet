@@ -47,6 +47,15 @@ const country=api.filter(x=>x.cca2==="MY");if(country.length){
   check("reset world map",(await js("document.getElementById('map').getAttribute('viewBox')")).startsWith("0.00 0.00 1000.00"));
  }
 }
+// Reproduce a geographically distant region filter after a zoomed locate.
+await js("document.getElementById('clear').click();document.getElementById('q').value='LAX';document.getElementById('q').dispatchEvent(new Event('input'));document.querySelector('[data-select=LAX]').click();document.getElementById('q').value='';document.getElementById('r').value='Asia Pacific';document.getElementById('r').dispatchEvent(new Event('change'))");
+const fitRegion=await js(`(()=>{const [x,y,w,h]=document.getElementById('map').getAttribute('viewBox').split(' ').map(Number),dots=[...document.querySelectorAll('.map .p:not([hidden])')];return {n:dots.length,all:dots.every(d=>Number(d.dataset.x)>=x-.01&&Number(d.dataset.x)<=x+w+.01&&Number(d.dataset.y)>=y-.01&&Number(d.dataset.y)<=y+h+.01)}})()`);
+check("region change fits all mapped matches after distant Locate",fitRegion.n===api.filter(c=>c.region==="Asia Pacific"&&Number.isFinite(c.lat)).length&&fitRegion.n>0&&fitRegion.all);
+await goto("/?region=Asia");
+const asia=api.filter(c=>c.region==="Asia"),mappedAsia=asia.filter(c=>Number.isFinite(c.lat));
+if(asia.length&&!mappedAsia.length)check("unmapped region explains why map is empty",await js("!document.getElementById('map-filter-note').hidden && document.getElementById('map-filter-note').textContent.includes('no coordinates') && [...document.querySelectorAll('.map .p')].every(x=>x.hasAttribute('hidden'))"));
+await js("document.getElementById('clear').click()");
+check("all country and region filters fit every mapped match or explain absence",await js(`(()=>{const ctr=document.getElementById('country'),reg=document.getElementById('r'),check=()=>{const [x,y,w,h]=document.getElementById('map').getAttribute('viewBox').split(' ').map(Number),dots=[...document.querySelectorAll('.map .p:not([hidden])')];return dots.length?dots.every(d=>Number(d.dataset.x)>=x-.01&&Number(d.dataset.x)<=x+w+.01&&Number(d.dataset.y)>=y-.01&&Number(d.dataset.y)<=y+h+.01):!document.getElementById('map-filter-note').hidden};for(const el of [ctr,reg]){for(const opt of el.options){el.value=opt.value;el.dispatchEvent(new Event('change'));if(!check())return false}el.value="";el.dispatchEvent(new Event('change'))}return true})()`));
 await js("document.getElementById('clear').click();document.getElementById('q').value='zzzz-no-match';document.getElementById('q').dispatchEvent(new Event('input'))");
 check("empty search state",await js("!document.getElementById('no-results').hidden && [...document.querySelectorAll('.map .p')].every(x=>x.hasAttribute('hidden'))"));
 await js("document.getElementById('clear').click();document.getElementById('next').click()");

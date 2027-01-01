@@ -31,11 +31,14 @@
     $("copy-message").textContent="";updateUrl();
   }
   function revealSelection(){const title=$("selection-title");title.focus({preventScroll:true});title.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
+  function hasFilters(){return !!(q.value.trim()||r.value||country.value||mappedOnly.checked);}
   function apply(resetPage=true){
     filtered=rows.filter(matching);if(resetPage)page=0;
     const allowed=new Set(filtered.map(row=>row.dataset.code));for(const d of dots){const isHidden=!allowed.has(d.dataset.code);d.toggleAttribute("hidden",isHidden);d.setAttribute("aria-hidden",isHidden?"true":"false");d.setAttribute("tabindex","-1");}
     const visible=filtered.filter(coords).length;$("filter-summary").textContent=`${filtered.length} locations · ${visible} mapped`;
     if(selected&&!allowed.has(selected))updateSelection("");
+    const note=$("map-filter-note");note.hidden=visible!==0;note.textContent=filtered.length?"These "+filtered.length+" locations have no coordinates in the community inventory. They are listed in the directory below."+(r.value==="Asia"&&rows.some(row=>row.dataset.r==="Asia Pacific"&&coords(row))?" Select Asia Pacific for other Asian locations with coordinates.":""):"No locations match these filters. Try clearing filters.";
+    if(hasFilters())fit();else setView(0,0,W,H);
     renderRows();updateUrl();
   }
   function setView(x,y,w,h){
@@ -54,7 +57,7 @@
     const width=Math.min(W,Math.max(125,(xmax-xmin)*1.25,(ymax-ymin)*2.5,180));setView((xmin+xmax-width)/2,(ymin+ymax-width/2)/2,width,width/2);
   }
   function resetFilters(){q.value="";r.value="";country.value="";mappedOnly.checked=false;apply();}
-  const p=new URLSearchParams(location.search);q.value=(p.get("q")||"").slice(0,100);if([...r.options].some(x=>x.value===p.get("region")))r.value=p.get("region");if([...country.options].some(x=>x.value===p.get("country")))country.value=p.get("country");mappedOnly.checked=p.get("mapped")==="1";apply();if(byCode.has(p.get("selected")))updateSelection(p.get("selected"),true);else setView(0,0,W,H);
+  const p=new URLSearchParams(location.search);q.value=(p.get("q")||"").slice(0,100);if([...r.options].some(x=>x.value===p.get("region")))r.value=p.get("region");if([...country.options].some(x=>x.value===p.get("country")))country.value=p.get("country");mappedOnly.checked=p.get("mapped")==="1";apply();if(byCode.has(p.get("selected")))updateSelection(p.get("selected"),!hasFilters());
   q.addEventListener("input",()=>apply());r.addEventListener("change",()=>apply());country.addEventListener("change",()=>apply());mappedOnly.addEventListener("change",()=>apply());
   $("clear").addEventListener("click",()=>{resetFilters();updateSelection("");setView(0,0,W,H);q.focus()});
   $("prev").addEventListener("click",()=>{page=Math.max(0,page-1);renderRows()});$("next").addEventListener("click",()=>{page++;renderRows()});
