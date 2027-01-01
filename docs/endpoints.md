@@ -1,6 +1,6 @@
 # Endpoints
 
-Dynamic responses retain `cache-control: no-store`. Raw API responses intentionally carry `X-Robots-Tag: noindex` (the two static inventory downloads additionally use selective Worker-first routing to attach the header to unchanged asset responses); they remain accessible to clients and crawlers.
+Dynamic responses retain `cache-control: no-store`. Raw API responses intentionally carry `X-Robots-Tag: noindex` (API-only Worker-first routing attaches the header to unchanged static inventory responses and preserves the existing dynamic APIs); they remain accessible to clients and crawlers.
 
 ## GET /api/whereami
 

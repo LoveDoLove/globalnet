@@ -73,7 +73,7 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
 
-    // Only raw static API downloads are routed through the Worker first.
+    // API requests are routed through the Worker first; all unrelated pages and assets stay asset-first.
     // Preserve cache metadata, status and streaming body; add noindex for crawlers.
     if (["/api/colos.json", "/api/colos.csv"].includes(path)) {
       const response = await env.ASSETS.fetch(req);

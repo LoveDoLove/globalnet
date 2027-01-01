@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/colos.json", "/api/colos.csv"]
+    "run_worker_first": ["/api/*"]
   },
   "routes": [
     { "pattern": "globalnet.loc.cc", "custom_domain": true }
