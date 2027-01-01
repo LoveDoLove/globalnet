@@ -4,6 +4,8 @@ Start with the [README](../README.md) for an overview.
 
 | Document | Purpose | Language |
 | --- | --- | --- |
+| [usage.md](usage.md) | Search, map controls, diagnostics, sharing and traffic | English |
+| [contributing.md](contributing.md) | Feedback, contribution and discoverability | English |
 | [whitepaper.md](whitepaper.md) | Vision, design principles, architecture, technical design, and roadmap | English |
 | [whitepaper.zh-CN.md](whitepaper.zh-CN.md) | Same whitepaper | 简体中文 |
 | [architecture.md](architecture.md) | Components, request flow, and file layout | English |

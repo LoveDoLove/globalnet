@@ -1,43 +1,68 @@
-# Globalnet
+# Globalnet — Cloudflare Edge Network Explorer
 
-**English** | [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)
 
-[**Explore Globalnet →**](https://globalnet.loc.cc)
+**Explore Cloudflare edge locations, understand the edge serving your request, and discover the geography of the internet.**
 
-Globalnet is an independent, static-first explorer of Cloudflare edge locations. It turns a community-maintained location inventory into a searchable geographic directory, location detail pages, and a request-specific connection diagnostic. It is not an official Cloudflare service or a live availability monitor.
+Independent, static-first network atlas for developers, network enthusiasts and researchers. Browse a community-maintained Cloudflare location inventory on an interactive world map, inspect geographic details and export the data.
 
-## Explore
+[**Live demo**](https://globalnet.loc.cc/) · [Explore Asia Pacific](https://globalnet.loc.cc/?region=Asia+Pacific&selected=KUL) · [Traffic](https://globalnet.loc.cc/stats/) · [JSON API](https://globalnet.loc.cc/api/colos.json) · [Documentation](docs/README.md)
 
-- **Geographic map:** self-hosted Natural Earth land outlines, valid coordinate markers, synchronized region/country/search filters, selection, zoom, fit and reset. Unmapped records remain searchable.
-- **Location directory:** search by city, country, ISO code, IATA-style edge code or region, with accessible controls and pagination. Copy a filtered view or export its CSV; the complete inventory is available as JSON and CSV.
-- **Your connection:** actual serving edge, visitor country code, HTTP protocol and TLS version supplied by Cloudflare; client TCP RTT when available. Routing is not physical location or guaranteed geographic proximity.
-- **Location pages:** region, country, coordinates when known and up to five geographically nearby locations with great-circle distances, not latency measurements.
-- **Traffic:** first-party aggregate accepted pageviews, distinct paths and bot classifications at [/stats/](https://globalnet.loc.cc/stats/). No cookies, background probes, recurring network polling or third-party runtime map service.
+[![Globalnet map showing Asia Pacific and Kuala Lumpur selected](docs/media/explorer.webp)](https://globalnet.loc.cc/?region=Asia+Pacific&selected=KUL)
 
-Inventory counts and the snapshot date are computed from the validated upstream data at build time, not hard-coded. See [Cloudflare network](https://www.cloudflare.com/network/) for official information and [Cloudflare Status](https://www.cloudflarestatus.com/) for live service health.
+## Why Globalnet?
 
-## Architecture
+| Feature | What you can do |
+| --- | --- |
+| **Interactive world map** | Search, filter by country or region, zoom, pan, fit results and select locations. Missing coordinates are identified rather than guessed. |
+| **Location directory** | Find city names, countries, location codes and regions; inspect location pages and nearby listed places. |
+| **Connection diagnostics** | See the Cloudflare edge serving your request, visitor country code, HTTP protocol, TLS and positive TCP RTT when available. |
+| **Share and export** | Copy a filtered view, download its CSV or use the full JSON and CSV datasets. |
+| **Traffic overview** | Explore aggregate accepted pageviews, geographic metadata and bot classifications. |
 
-- Node.js 22+, vanilla HTML/CSS/JS, zero package dependencies.
-- Generated pages and self-hosted assets served through Cloudflare Workers Assets.
-- Minimal Worker supplies the existing diagnostic and analytics APIs.
-- Existing D1 stores accepted pageview records; no schema change is required.
+- **Fast, lightweight:** static-generated HTML, native CSS and JavaScript, zero npm package dependencies and self-hosted map geometry.
+- **Privacy-aware:** no application cookies, persistent visitor identifiers, third-party runtime map service or periodic probes.
+- **Honest data:** counts come from the current validated inventory; geographic coordinates do not indicate physical facility addresses, routing proximity or live health.
+
+Globalnet is **not affiliated with Cloudflare** and is not an uptime monitor. For official network information and incidents, use [Cloudflare Network](https://www.cloudflare.com/network/) and [Cloudflare Status](https://www.cloudflarestatus.com/).
 
 ## Quick start
 
-Requires Node.js 22+ and Wrangler 4+ for the local Worker and deployment.
+Requires Git, Node.js 22+ and internet access to fetch the inventory. No npm dependency installation is required.
 
 ```sh
+git clone https://github.com/LoveDoLove/globalnet.git
+cd globalnet
 npm run build
 npm run check
-npm run dev
-CHROME_PATH=/usr/bin/google-chrome node scripts/check.mjs http://localhost:8787
 ```
 
-For an existing authorized Cloudflare Worker, deploy after building with `npm run deploy`. Do not create or replace the existing D1 database for a UI release. First-time deployment and local test details are in [docs/development.md](docs/development.md).
+For local Worker development, install Wrangler 4+ on your PATH. Initialize the **local** D1 database, then start the dev server:
 
-## Data & documentation
+```sh
+wrangler d1 migrations apply DB --local
+npm run dev
+```
 
-- Community inventory: [Netrvin/cloudflare-colo-list](https://github.com/Netrvin/cloudflare-colo-list).
-- Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), public-domain 1:110m land geometry.
-- [HTTP API reference](docs/endpoints.md), [data pipeline](docs/data-pipeline.md), [architecture](docs/architecture.md), [analytics & privacy](docs/analytics.md), [development](docs/development.md), [whitepaper](docs/whitepaper.md).
+Open [http://localhost:8787](http://localhost:8787). See [development & deployment](docs/development.md) for browser regression checks and safe deployment to your own or an existing authorized Cloudflare environment.
+
+## Documentation
+
+| Guide | Description |
+| --- | --- |
+| [Usage guide](docs/usage.md) | Filters, map controls, diagnostics, shares and downloads |
+| [API reference](docs/endpoints.md) | Public JSON/CSV and diagnostic/traffic endpoints |
+| [Architecture](docs/architecture.md) | Static-first build, Workers Assets and D1 |
+| [Data pipeline](docs/data-pipeline.md) | Validation, coordinate handling and attribution |
+| [Analytics & privacy](docs/analytics.md) | Metrics, limits and what the app stores |
+| [Development & deployment](docs/development.md) | Local setup, checks and deployment safety |
+| [Whitepaper](docs/whitepaper.md) | Design decisions and boundaries |
+| [Contributing & discovery](docs/contributing.md) | Issue reports, contributions and project visibility |
+
+## Data sources
+
+- Inventory: [Netrvin/cloudflare-colo-list](https://github.com/Netrvin/cloudflare-colo-list), fetched and validated at build time.
+- Map geometry: [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), public-domain 1:110m land data.
+- Runtime request metadata: [Cloudflare Workers Request API](https://developers.cloudflare.com/workers/runtime-apis/request/).
+
+If you find Globalnet useful, star the repository or share the live explorer with someone who works on networks.
