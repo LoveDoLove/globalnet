@@ -5,7 +5,7 @@ Globalnet is a zero-dependency, static-first app.
 - `scripts/build.mjs` fetches the community inventory, validates it and generates the site. `scripts/data.mjs` handles normalization, projection and exports.
 - `data/natural-earth-land.path` is the self-hosted public-domain projected land outline.
 - `public/style.css`, `public/explore.js`, `public/core.js`, and `public/stats.js` are content-hashed first-party assets. Browser-side filters act on the rendered directory and map without additional API calls.
-- `src/index.js` handles the existing diagnostic and analytics endpoints. Other routes use the `ASSETS` binding.
+- `src/index.js` handles the existing diagnostic and analytics endpoints. The two raw inventory downloads route through the Worker to add a search indexing header without altering the asset response. Other routes use the `ASSETS` binding (static HTML and assets remain asset-first).
 - `migrations/0001_init.sql` is the existing D1 schema. No new binding, migration, cron, polling service or runtime map dependency is required.
 - `wrangler.jsonc` retains the existing Worker, custom domain and D1 identifier.
 

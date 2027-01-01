@@ -73,6 +73,15 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
 
+    // Only raw static API downloads are routed through the Worker first.
+    // Preserve cache metadata, status and streaming body; add noindex for crawlers.
+    if (["/api/colos.json", "/api/colos.csv"].includes(path)) {
+      const response = await env.ASSETS.fetch(req);
+      const headers = new Headers(response.headers);
+      headers.set("x-robots-tag", "noindex");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+
     if (path === "/api/whereami") {
       // Preserve the existing API fields. The interface displays only edge and
       // request metadata, never the address or an inferred physical location.

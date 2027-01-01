@@ -11,7 +11,7 @@ Every build fetches the community [DC-Colos.json](https://github.com/Netrvin/clo
 - `dist/stats/index.html`: first-party traffic dashboard.
 - `dist/assets/`: content-hashed CSS and JavaScript, shared location map SVG.
 - `dist/sitemap.xml` and `dist/robots.txt`: generated canonical inventory URLs and crawler policy.
-- `dist/favicon.png` and `dist/social-card.png`: first-party brand assets; `dist/_headers`: static API indexing directive parsed by Workers Assets. See [SEO](seo.md).
+- `dist/favicon.png` and `dist/social-card.png`: first-party brand assets; `dist/_headers`: static API indexing directive for Wrangler asset deployments, with selective Worker-first routing guaranteeing the directive on raw downloads. See [SEO](seo.md).
 
 The build date, counts, coordinate coverage and unknown coordinates are visible in the explorer. Map markers are pointer targets; the directory supplies equivalent keyboard-accessible detail links and Locate buttons, which focus the selected-location panel. Copy view link feedback remains visible even for an empty result and resets when a filter or selection changes. Region options show how many listed locations have coordinates. Selecting a filter fits its mapped results; when none are mapped, the map explains why the directory still contains records. Upstream inventory may not be complete/current and is not an operational status feed.
 

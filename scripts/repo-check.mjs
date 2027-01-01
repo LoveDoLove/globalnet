@@ -73,6 +73,8 @@ check("seo: WebSite and detail breadcrumb JSON-LD matches visible routes",breadc
 const sitemapUrls=[...read("dist/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(x=>x[1]);
 check("seo: sitemap includes exactly indexable canonical pages",sitemapUrls.length===canonSet.size&&sitemapUrls.every(x=>canonSet.has(x))&&new Set(sitemapUrls).size===sitemapUrls.length);
 check("seo: traffic and not-found pages noindex, API header configured, crawler can access assets",["dist/stats/index.html","dist/404.html"].every(f=>read(f).includes('name="robots" content="noindex, follow"'))&&!read("dist/404.html").includes('rel="canonical"')&&/\/api\/\*\s+X-Robots-Tag: noindex/.test(read("dist/_headers"))&&read("dist/robots.txt").includes("Allow: /")&&!read("dist/robots.txt").includes("Disallow:"));
+const routeRules=JSON.parse(read("wrangler.jsonc")).assets.run_worker_first;
+check("seo: only raw download routes run Worker first",Array.isArray(routeRules)&&[...routeRules].sort().join(",")==="/api/colos.csv,/api/colos.json");
 const pngDims=f=>{const b=readFileSync(join(ROOT,f));return [b.readUInt32BE(16),b.readUInt32BE(20)].join("x")};
 check("seo: actual share image and favicon sizes",pngDims("dist/social-card.png")==="1200x630"&&pngDims("dist/favicon.png")==="64x64");
 

@@ -33,3 +33,11 @@ test("stats errors contain no private database exception",async()=>{
  const res=await worker.fetch(req("/api/stats?days=999"),{DB:{prepare:()=>{throw Error("private-db-detail")}}});
  assert.equal(res.status,500);assert.equal(res.headers.get("x-robots-tag"),"noindex");assert.equal((await res.text()).includes("private-db-detail"),false);
 });
+
+test("raw static inventory responses preserve status, streaming payload, MIME and ETag while noindex is added", async()=>{
+ for(const [path,body,type] of [["/api/colos.json","[]","application/json"],["/api/colos.csv","code,name\r\n","text/csv"]]){
+  const ASSETS={fetch:async request=>{assert.equal(new URL(request.url).pathname,path);return new Response(body,{headers:{"content-type":type,etag:'"test-tag"',"cache-control":"public, max-age=0"}})}};
+  const res=await worker.fetch(req(path),{ASSETS});assert.equal(res.status,200);assert.equal(res.headers.get("content-type"),type);assert.equal(res.headers.get("etag"),'"test-tag"');assert.equal(res.headers.get("cache-control"),"public, max-age=0");assert.equal(res.headers.get("x-robots-tag"),"noindex");assert.equal(await res.text(),body);
+  const head=await worker.fetch(req(path,{method:"HEAD"}),{ASSETS:{fetch:async()=>new Response(null,{status:304,headers:{etag:'"test-tag"'}})}});assert.equal(head.status,304);assert.equal(head.headers.get("x-robots-tag"),"noindex");assert.equal(await head.text(),"");
+ }
+});
