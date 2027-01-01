@@ -58,7 +58,11 @@ await js("document.getElementById('clear').click()");
 check("all country and region filters fit every mapped match or explain absence",await js(`(()=>{const ctr=document.getElementById('country'),reg=document.getElementById('r'),check=()=>{const [x,y,w,h]=document.getElementById('map').getAttribute('viewBox').split(' ').map(Number),dots=[...document.querySelectorAll('.map .p:not([hidden])')];return dots.length?dots.every(d=>Number(d.dataset.x)>=x-.01&&Number(d.dataset.x)<=x+w+.01&&Number(d.dataset.y)>=y-.01&&Number(d.dataset.y)<=y+h+.01):!document.getElementById('map-filter-note').hidden};for(const el of [ctr,reg]){for(const opt of el.options){el.value=opt.value;el.dispatchEvent(new Event('change'));if(!check())return false}el.value="";el.dispatchEvent(new Event('change'))}return true})()`));
 await js("document.getElementById('clear').click();document.getElementById('q').value='zzzz-no-match';document.getElementById('q').dispatchEvent(new Event('input'))");
 check("empty search state",await js("!document.getElementById('no-results').hidden && [...document.querySelectorAll('.map .p')].every(x=>x.hasAttribute('hidden'))"));
+await js("document.getElementById('share').click()");
+await waitFor("document.getElementById('share-message').textContent.length>0");
+check("sharing an empty view shows feedback",await js("document.getElementById('share-message').getBoundingClientRect().height>0"));
 await js("document.getElementById('clear').click();document.getElementById('next').click()");
+check("changed filters clear stale share feedback",await js("document.getElementById('share-message').textContent===''"));
 check("pagination advances",await js("document.getElementById('page-count').textContent.startsWith('Page 2')"));
 for(const width of [390,320]){
  await send("Emulation.setDeviceMetricsOverride",{width,height:820,deviceScaleFactor:1,mobile:true});

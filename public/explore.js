@@ -9,7 +9,7 @@
   const fmt=x=>x||"Unknown";
   function updateUrl(){
     const p=new URLSearchParams();if(q.value.trim())p.set("q",q.value.trim());if(r.value)p.set("region",r.value);if(country.value)p.set("country",country.value);if(mappedOnly.checked)p.set("mapped","1");if(selected)p.set("selected",selected);
-    const query=p.toString();history.replaceState(null,"",location.pathname+(query?"?"+query:"")+location.hash);
+    const query=p.toString(),next=location.pathname+(query?"?"+query:"")+location.hash;if(next!==location.pathname+location.search+location.hash){$("share-message").textContent="";history.replaceState(null,"",next);}
   }
   function renderRows(){
     const n=filtered.length, pages=Math.max(1,Math.ceil(n/size));page=Math.min(page,pages-1);
@@ -69,7 +69,7 @@
   dots.forEach(d=>d.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();updateSelection(d.dataset.code)}));
   $("t").addEventListener("click",e=>{const b=e.target.closest("[data-select]");if(!b)return;updateSelection(b.dataset.select,true);revealSelection()});
   const copy=async(text,target)=>{const ok=await window.globalnetCopy(text);target.textContent=ok?"Link copied.":"Copy was blocked. Use your address bar."};
-  $("share").addEventListener("click",()=>copy(location.href,$("share-message")));$("selected-copy").addEventListener("click",()=>selected&&copy(new URL("/c/"+selected+"/",location.origin).href,$("copy-message")));
+  $("share").addEventListener("click",async()=>{const url=location.href,ok=await window.globalnetCopy(url);if(location.href===url)$("share-message").textContent=ok?"Link copied.":"Copy was blocked. Use your address bar.";});$("selected-copy").addEventListener("click",()=>selected&&copy(new URL("/c/"+selected+"/",location.origin).href,$("copy-message")));
   $("export-csv").addEventListener("click",()=>{
     const cols=["code","city","country","cca2","region","lat","lon"];
     const cell=s=>'"'+String(s??"").replace(/^[=+@\-\t\r]/,m=>"'"+m).replaceAll('"','""')+'"';
