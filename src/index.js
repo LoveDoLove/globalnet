@@ -22,7 +22,7 @@ function refHost(ref) {
 }
 
 const json = (body, status = 200) =>
-  Response.json(body, { status, headers: { "cache-control": "no-store" } });
+  Response.json(body, { status, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
 // Best-effort per-isolate budget: protects D1 from accidental loops and floods
 // without adding a service or persistent visitor identifier. Not a global limiter.
@@ -66,7 +66,7 @@ async function readBeacon(req) {
   } catch { return null; } finally { reader.releaseLock(); }
 }
 
-const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
 export default {
   async fetch(req, env) {

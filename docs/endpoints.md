@@ -1,6 +1,6 @@
 # Endpoints
 
-Dynamic responses retain `cache-control: no-store`.
+Dynamic responses retain `cache-control: no-store`. Raw API responses intentionally carry `X-Robots-Tag: noindex` (generated static assets use the Workers Assets `_headers` configuration); they remain accessible to clients and crawlers.
 
 ## GET /api/whereami
 

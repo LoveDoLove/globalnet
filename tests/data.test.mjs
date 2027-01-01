@@ -18,17 +18,18 @@ const req=(path,init,cf={})=>Object.assign(new Request("https://globalnet.loc.cc
 test("whereami keeps existing fields and optional request diagnostics", async()=>{
  const res=await worker.fetch(req("/api/whereami",{headers:{"cf-connecting-ip":"192.0.2.1"}},{colo:"LAX",country:"MY",httpProtocol:"HTTP/3",tlsVersion:"TLSv1.3",clientTcpRtt:34}),{});
  assert.equal(res.headers.get("cache-control"),"no-store");
+ assert.equal(res.headers.get("x-robots-tag"),"noindex");
  assert.deepEqual(await res.json(),{ip:"192.0.2.1",colo:"LAX",country:"MY",protocol:"HTTP/3",tls:"TLSv1.3",rttMs:34});
 });
 test("beacon accepts same-origin canonical path and rejects cross origin, oversized and arbitrary records",async()=>{
  let rows=[];const DB={prepare:()=>({bind:(...args)=>({run:async()=>rows.push(args)})})};
  const send=(body,headers={})=>worker.fetch(req("/api/hit",{method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.2",...headers},body},{colo:"SIN",country:"MY"}),{DB});
- assert.equal((await send('{"path":"/c/KUL/","ref":"https://example.com/private?q=1"}')).status,204);
+ const accepted=await send('{"path":"/c/KUL/","ref":"https://example.com/private?q=1"}');assert.equal(accepted.status,204);assert.equal(accepted.headers.get("x-robots-tag"),"noindex");
  assert.equal(rows.length,1);assert.equal(rows[0][1],"/c/KUL/");assert.equal(rows[0][4],"example.com");
  await send('{"path":"/c/KUL/"}',{origin:"https://unrelated.example"});await send('{"path":"/bad?private=x"}');await send('{"path":"/","ref":"'+ "a".repeat(3000)+'"}');assert.equal(rows.length,1);
  for(let i=0;i<20;i++)await send('{"path":"/"}');assert.equal(rows.length,12,"ephemeral per-client budget");
 });
 test("stats errors contain no private database exception",async()=>{
  const res=await worker.fetch(req("/api/stats?days=999"),{DB:{prepare:()=>{throw Error("private-db-detail")}}});
- assert.equal(res.status,500);assert.equal((await res.text()).includes("private-db-detail"),false);
+ assert.equal(res.status,500);assert.equal(res.headers.get("x-robots-tag"),"noindex");assert.equal((await res.text()).includes("private-db-detail"),false);
 });

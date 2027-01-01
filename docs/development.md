@@ -30,7 +30,7 @@ The dependency-free Chrome DevTools check confirms map and directory counts, syn
 The following commands create a separate D1 resource in **your** account; they are not required for local work or existing deployments.
 
 1. Authenticate with your own Cloudflare account (`wrangler login`) and create a database with `wrangler d1 create globalnet-analytics`.
-2. Replace the database name and ID in `wrangler.jsonc` with your newly created resource, keeping binding name `DB`. Choose your own Worker name and remove or replace the custom-domain route with a domain you control. The static-asset binding must remain `ASSETS`. Set the `SITE` constant in `scripts/build.mjs` to your public origin so canonical URLs, sitemap and robots.txt reference your site.
+2. Replace the database name and ID in `wrangler.jsonc` with your newly created resource, keeping binding name `DB`. Choose your own Worker name and remove or replace the custom-domain route with a domain you control. The static-asset binding must remain `ASSETS`. Set the `SITE` constant in `scripts/build.mjs` to your public origin so canonical URLs, social metadata, sitemap and robots.txt reference your site. Adapt the branded image if publishing under a different site identity.
 3. Apply the existing migration to that newly provisioned database only: `wrangler d1 migrations apply DB --remote`. Confirm the selected account and database before executing this remote command.
 4. Review the config and regenerate assets with `npm run build`, run `npm run check`, then use `npm run deploy`.
 5. Verify the public explorer, API responses, assets' content types, and expected bindings. Use the original project's known-good version/rollback process for an existing authorized deployment.

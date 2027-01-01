@@ -1,0 +1,3 @@
+# Keep machine-readable API data usable without indexing it as search landing pages.
+/api/*
+  X-Robots-Tag: noindex

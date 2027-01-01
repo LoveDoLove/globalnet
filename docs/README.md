@@ -12,6 +12,7 @@ Start with the [README](../README.md) for an overview.
 | [data-pipeline.md](data-pipeline.md) | Data source, record fields, and the pages the build generates | English |
 | [analytics.md](analytics.md) | Pageview storage, bot filter, stats queries, and privacy | English |
 | [endpoints.md](endpoints.md) | HTTP API reference | English |
+| [seo.md](seo.md) | Canonical URLs, crawl policy, metadata and indexing verification | English |
 | [development.md](development.md) | Setup, build, deploy, local dev, and the browser check | English |
 
 ## How to update a page

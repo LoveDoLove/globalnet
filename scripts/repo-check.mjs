@@ -52,6 +52,30 @@ for(const f of htmlFiles){
 }
 check("build: first-party assets exist",brokenAssets.length===0,JSON.stringify(brokenAssets.slice(0,5)));
 
+// Search-visible pages have unique canonical metadata and truthful structured data.
+const rootOrigin=index.match(/rel="canonical" href="([^"]+)"/)?.[1];
+const titleSet=new Set(),descSet=new Set(),canonSet=new Set();
+let seoOK=!!rootOrigin, breadcrumbOK=true;
+for(const f of ["dist/index.html",...pages.map(p=>"dist/c/"+p.name+"/index.html")]){
+ const html=read(f), title=html.match(/<title>([^<]+)<\/title>/)?.[1],desc=html.match(/name="description" content="([^"]+)"/)?.[1],canonical=html.match(/rel="canonical" href="([^"]+)"/)?.[1];
+ const pagePath=f==="dist/index.html"?"/":"/c/"+f.split("/")[2]+"/";
+ const expected=new URL(pagePath,rootOrigin).href;
+ seoOK=seoOK&&!!title&&!!desc&&canonical===expected&&!titleSet.has(title)&&!descSet.has(desc)&&!canonSet.has(canonical)
+   &&html.includes(`property="og:url" content="${canonical}"`)&&html.includes('name="twitter:card" content="summary_large_image"')&&html.includes('property="og:image"')&&html.includes('href="/favicon.png"')&&!html.includes('content="noindex, follow"');
+ titleSet.add(title);descSet.add(desc);canonSet.add(canonical);
+ try{
+   const data=JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1]);
+   breadcrumbOK=breadcrumbOK&&(pagePath==="/"?data["@type"]==="WebSite"&&data.name==="Globalnet"&&data.url===canonical:data["@type"]==="BreadcrumbList"&&data.itemListElement.length===2&&data.itemListElement[0].item===rootOrigin&&data.itemListElement[1].item===canonical&&data.itemListElement[1].name===f.split("/")[2]);
+ }catch{breadcrumbOK=false;}
+}
+check("seo: unique title, description, canonical and sharing metadata",seoOK&&canonSet.size===N+1);
+check("seo: WebSite and detail breadcrumb JSON-LD matches visible routes",breadcrumbOK);
+const sitemapUrls=[...read("dist/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(x=>x[1]);
+check("seo: sitemap includes exactly indexable canonical pages",sitemapUrls.length===canonSet.size&&sitemapUrls.every(x=>canonSet.has(x))&&new Set(sitemapUrls).size===sitemapUrls.length);
+check("seo: traffic and not-found pages noindex, API header configured, crawler can access assets",["dist/stats/index.html","dist/404.html"].every(f=>read(f).includes('name="robots" content="noindex, follow"'))&&!read("dist/404.html").includes('rel="canonical"')&&/\/api\/\*\s+X-Robots-Tag: noindex/.test(read("dist/_headers"))&&read("dist/robots.txt").includes("Allow: /")&&!read("dist/robots.txt").includes("Disallow:"));
+const pngDims=f=>{const b=readFileSync(join(ROOT,f));return [b.readUInt32BE(16),b.readUInt32BE(20)].join("x")};
+check("seo: actual share image and favicon sizes",pngDims("dist/social-card.png")==="1200x630"&&pngDims("dist/favicon.png")==="64x64");
+
 // 4. Every Worker API route is documented in docs/endpoints.md, and vice versa.
 const routes = [...worker.matchAll(/path === "(\/api\/[^"]+)"/g)].map((m) => m[1]);
 const endpointDoc = docs["docs/endpoints.md"];
