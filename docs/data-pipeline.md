@@ -12,7 +12,7 @@ Every build fetches the community [DC-Colos.json](https://github.com/Netrvin/clo
 - `dist/assets/`: content-hashed CSS and JavaScript, shared location map SVG.
 - `dist/sitemap.xml` and `dist/robots.txt`: generated inventory URLs.
 
-The build date, counts, mapped coverage and unknown coordinates are visible in the explorer. Upstream inventory may not be complete/current and is not an operational status feed.
+The build date, counts, coordinate coverage and unknown coordinates are visible in the explorer. Map markers are pointer targets; the directory supplies equivalent keyboard-accessible detail links and Locate buttons, which focus the selected-location panel. Upstream inventory may not be complete/current and is not an operational status feed.
 
 ## Map projection and attribution
 

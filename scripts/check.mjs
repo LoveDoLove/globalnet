@@ -29,6 +29,9 @@ await goto("/");await waitFor("document.getElementById('edge-recheck') && !docum
 const home=await js(`(()=>({rows:document.querySelectorAll("#t tr").length,dots:document.querySelectorAll(".map a.p").length,visibleRows:[...document.querySelectorAll("#t tr")].filter(x=>!x.hidden).length,land:!!document.querySelector(".map-land"),font:getComputedStyle(document.body).fontFamily,edge:document.getElementById("wa").textContent,cookie:document.cookie,external:performance.getEntriesByType("resource").filter(e=>new URL(e.name).origin!==location.origin&&!e.name.startsWith("https://static.cloudflareinsights.com/")).length}))()`);
 check("inventory and geographic map",home.rows===api.length&&home.dots===mapped.length&&home.land);
 check("paginated directory",home.visibleRows===Math.min(18,api.length));
+check("map markers do not flood sequential keyboard navigation",await js("[...document.querySelectorAll('svg a.p')].every(x=>x.getAttribute('tabindex')==='-1') && document.getElementById('zoom-in').tabIndex===0"));
+check("coordinate coverage is labeled explicitly",await js("document.body.textContent.includes('Coordinate coverage')"));
+check("RTT zero is not displayed as a measurement",await js("document.getElementById('edge-rtt').textContent!=='TCP RTT 0 ms'"));
 check("diagnostic avoids physical-location assertion",home.edge.includes("serving edge")&&!home.edge.includes("You appear"));
 check("no cookies or external resources",home.cookie===""&&home.external===0);
 const country=api.filter(x=>x.cca2==="MY");if(country.length){
@@ -39,6 +42,7 @@ const country=api.filter(x=>x.cca2==="MY");if(country.length){
   await js(`document.querySelector('[data-select="${code}"]').click()`);
   const box=await js(`({code:document.getElementById("selected-code").textContent,href:document.getElementById("selected-details").getAttribute("href"),view:document.getElementById("map").getAttribute("viewBox")})`);
   check("locate selects and zooms",box.code===code&&box.href==="/c/"+code+"/"&&box.view!=="0 0 1000 500");
+  check("locate focuses selected location panel",await js("document.activeElement.id==='selection-title'"));
   await js("document.getElementById('reset').click()");
   check("reset world map",(await js("document.getElementById('map').getAttribute('viewBox')")).startsWith("0.00 0.00 1000.00"));
  }

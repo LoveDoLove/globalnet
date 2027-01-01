@@ -10,7 +10,7 @@ Returns the existing `ip`, `colo`, and `country` fields with additive diagnostic
 {"ip":"192.0.2.1","colo":"LAX","country":"MY","protocol":"HTTP/3","tls":"TLSv1.3","rttMs":null}
 ```
 
-All diagnostic metadata comes from the current request, not client-side inference. Unavailable strings are empty and unavailable RTT is null. The interface does not display IP, physical-location predictions or claimed network availability. The serving edge and visitor country may differ.
+All diagnostic metadata comes from the current request, not client-side inference. Unavailable strings are empty and unavailable RTT is null. The interface treats zero or nonpositive RTT as unavailable; only positive measurements appear as milliseconds. The interface does not display IP, physical-location predictions or claimed network availability. The serving edge and visitor country may differ.
 
 ## POST /api/hit
 

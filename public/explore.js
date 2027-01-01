@@ -21,7 +21,7 @@
   }
   function updateSelection(code,locate=false){
     const row=byCode.get(code);
-    if(!row||!filtered.includes(row)){selected="";$("selected-code").textContent="—";$("selected-city").textContent="Select a map point";$("selected-note").textContent="Use map markers, search results, or the Locate button to inspect a place.";$("selected-facts").hidden=true;$("selected-details").hidden=true;$("selected-copy").hidden=true;}
+    if(!row||!filtered.includes(row)){selected="";$("selected-code").textContent="—";$("selected-city").textContent="Select a map point";$("selected-note").textContent="Use map markers or a directory Locate button to inspect a place.";$("selected-facts").hidden=true;$("selected-details").hidden=true;$("selected-copy").hidden=true;}
     else{
       selected=code;let d=row.dataset;$("selected-code").textContent=code;$("selected-city").textContent=fmt(d.city);$("selected-note").textContent=coords(row)?"Listed location · geographic coordinates":"Listed location · not mapped";$("selected-country").textContent=fmt(d.country)+(d.cc?" ("+d.cc+")":"");$("selected-region").textContent=fmt(d.r);$("selected-coords").textContent=coords(row)?`${Number(d.lat).toFixed(2)}, ${Number(d.lon).toFixed(2)}`:"Not available";$("selected-facts").hidden=false;$("selected-details").href="/c/"+code+"/";$("selected-details").hidden=false;$("selected-copy").hidden=false;
       if(locate&&coords(row)){const dot=dotByCode.get(code);if(dot){const xx=Number(dot.dataset.x),yy=Number(dot.dataset.y);setView(xx-100,yy-50,200,100);}}
@@ -30,9 +30,10 @@
     for(const d of dots){d.classList.toggle("selected",d.dataset.code===selected);if(d.dataset.code===selected)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");}
     $("copy-message").textContent="";updateUrl();
   }
+  function revealSelection(){const title=$("selection-title");title.focus({preventScroll:true});title.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
   function apply(resetPage=true){
     filtered=rows.filter(matching);if(resetPage)page=0;
-    const allowed=new Set(filtered.map(row=>row.dataset.code));for(const d of dots){const isHidden=!allowed.has(d.dataset.code);d.toggleAttribute("hidden",isHidden);d.setAttribute("aria-hidden",isHidden?"true":"false");if(isHidden)d.setAttribute("tabindex","-1");else d.removeAttribute("tabindex");}
+    const allowed=new Set(filtered.map(row=>row.dataset.code));for(const d of dots){const isHidden=!allowed.has(d.dataset.code);d.toggleAttribute("hidden",isHidden);d.setAttribute("aria-hidden",isHidden?"true":"false");d.setAttribute("tabindex","-1");}
     const visible=filtered.filter(coords).length;$("filter-summary").textContent=`${filtered.length} locations · ${visible} mapped`;
     if(selected&&!allowed.has(selected))updateSelection("");
     renderRows();updateUrl();
@@ -63,7 +64,7 @@
   map.addEventListener("pointermove",e=>{if(!drag)return;let b=map.getBoundingClientRect();const scale=Math.min(b.width/view.w,b.height/view.h);setView(drag.startX-(e.clientX-drag.x)/scale,drag.startY-(e.clientY-drag.y)/scale,view.w,view.h)});
   map.addEventListener("pointerup",()=>{drag=null});map.addEventListener("pointercancel",()=>{drag=null});
   dots.forEach(d=>d.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();updateSelection(d.dataset.code)}));
-  $("t").addEventListener("click",e=>{const b=e.target.closest("[data-select]");if(!b)return;updateSelection(b.dataset.select,true);$("explorer").scrollIntoView({block:"start"})});
+  $("t").addEventListener("click",e=>{const b=e.target.closest("[data-select]");if(!b)return;updateSelection(b.dataset.select,true);revealSelection()});
   const copy=async(text,target)=>{const ok=await window.globalnetCopy(text);target.textContent=ok?"Link copied.":"Copy was blocked. Use your address bar."};
   $("share").addEventListener("click",()=>copy(location.href,$("share-message")));$("selected-copy").addEventListener("click",()=>selected&&copy(new URL("/c/"+selected+"/",location.origin).href,$("copy-message")));
   $("export-csv").addEventListener("click",()=>{
@@ -80,12 +81,12 @@
       const d=await res.json();serving=/^[A-Z]{3}$/.test(d.colo)?d.colo:"";const row=byCode.get(serving);
       $("edge-code").textContent=serving||"—";$("edge-city").textContent=row?fmt(row.dataset.city):serving?"Not in inventory":"Unavailable";
       $("edge-country").textContent=typeof d.country==="string"&&/^[A-Z]{2}$/.test(d.country)?d.country:"—";$("edge-protocol").textContent=typeof d.protocol==="string"&&d.protocol?d.protocol:"—";$("edge-tls").textContent=typeof d.tls==="string"&&d.tls?d.tls:"—";
-      if(Number.isFinite(d.rttMs)&&d.rttMs>=0)$("edge-rtt").textContent="TCP RTT "+d.rttMs+" ms";
+      $("edge-rtt").textContent=Number.isFinite(d.rttMs)&&d.rttMs>0?"TCP RTT "+d.rttMs+" ms":"TCP RTT unavailable";
       $("wa").textContent="Reports this request's serving edge, not your physical location or nearest routing hop.";
       for(const dot of dots)dot.classList.toggle("serving",dot.dataset.code===serving);
       $("edge-locate").disabled=!row;
     }catch{$("edge-city").textContent="Unavailable";$("wa").textContent="Connection diagnostic unavailable. Try Refresh.";serving="";for(const dot of dots)dot.classList.remove("serving");}finally{button.disabled=false;}
   }
-  $("edge-locate").addEventListener("click",()=>{if(!byCode.has(serving))return;resetFilters();updateSelection(serving,true);$("explorer").scrollIntoView({block:"start"})});
+  $("edge-locate").addEventListener("click",()=>{if(!byCode.has(serving))return;resetFilters();updateSelection(serving,true);revealSelection()});
   $("edge-recheck").addEventListener("click",edge);edge();
 })();
