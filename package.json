@@ -9,6 +9,6 @@
     "build": "node scripts/build.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node scripts/repo-check.mjs"
+    "check": "node scripts/repo-check.mjs && node --test tests/*.test.mjs"
   }
 }

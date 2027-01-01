@@ -1,56 +1,43 @@
-# globalnet
+# Globalnet
 
 **English** | [简体中文](README.zh-CN.md)
 
-A fast, static directory of Cloudflare edge data centers (colos) at [globalnet.loc.cc](https://globalnet.loc.cc).
+[**Explore Globalnet →**](https://globalnet.loc.cc)
 
-Cloudflare answers every request from an edge location with a three-letter IATA code, such as `SIN` or `HKG`. This site lists all 346 locations from the community [Netrvin/cloudflare-colo-list](https://github.com/Netrvin/cloudflare-colo-list) data set, maps the 310 that have coordinates, and gives every location its own page.
+Globalnet is an independent, static-first explorer of Cloudflare edge locations. It turns a community-maintained location inventory into a searchable geographic directory, location detail pages, and a request-specific connection diagnostic. It is not an official Cloudflare service or a live availability monitor.
 
-## What it does
+## Explore
 
-- **World map.** Every colo with coordinates is a dot on an inline SVG map. Click a dot to open its page.
-- **Find a location.** Filter the table by city, country, or code, and narrow it by region.
-- **See your own colo.** The home page asks the Worker which colo served you, shows the answer, and highlights it on the map.
-- **Colo pages.** Each `/c/<CODE>/` page lists coordinates, the 5 nearest colos with distance in kilometers, and the other colos in the same country. Colos without upstream coordinates say so and skip the distance list.
-- **JSON API.** `/api/colos.json` returns all 346 locations with city, country, region, and, when known, coordinates.
-- **First-party stats.** Pageviews are recorded in Cloudflare D1 and shown at `/stats/`. The pages set no cookies and load no external assets; Cloudflare's zone-level Web Analytics injection, if enabled in the dashboard, is the only external script the live site may load.
+- **Geographic map:** self-hosted Natural Earth land outlines, valid coordinate markers, synchronized region/country/search filters, selection, zoom, fit and reset. Unmapped records remain searchable.
+- **Location directory:** search by city, country, ISO code, IATA-style edge code or region, with accessible controls and pagination. Copy a filtered view or export its CSV; the complete inventory is available as JSON and CSV.
+- **Your connection:** actual serving edge, visitor country code, HTTP protocol and TLS version supplied by Cloudflare; client TCP RTT when available. Routing is not physical location or guaranteed geographic proximity.
+- **Location pages:** region, country, coordinates when known and up to five geographically nearby locations with great-circle distances, not latency measurements.
+- **Traffic:** first-party aggregate accepted pageviews, distinct paths and bot classifications at [/stats/](https://globalnet.loc.cc/stats/). No cookies, background probes, recurring network polling or third-party runtime map service.
 
-## Why it is different
+Inventory counts and the snapshot date are computed from the validated upstream data at build time, not hard-coded. See [Cloudflare network](https://www.cloudflare.com/network/) for official information and [Cloudflare Status](https://www.cloudflarestatus.com/) for live service health.
 
-- **Static first.** The build writes plain HTML files. Cloudflare serves them from the edge without running Worker code for page requests.
-- **One source of truth.** The build fetches the upstream JSON on every run. No hand-edited list can drift from the source, and missing upstream fields are normalized at build time.
-- **Small and private.** One build script and one small Worker generate and serve the whole site. The generated pages reference no external assets. Their inline JavaScript only sends the beacon, filters the table, and renders the stats page.
-- **Free tier.** The site runs on the Cloudflare Workers free plan, with D1 for analytics.
+## Architecture
+
+- Node.js 22+, vanilla HTML/CSS/JS, zero package dependencies.
+- Generated pages and self-hosted assets served through Cloudflare Workers Assets.
+- Minimal Worker supplies the existing diagnostic and analytics APIs.
+- Existing D1 stores accepted pageview records; no schema change is required.
 
 ## Quick start
 
-Requires Node.js 22 or later and Wrangler 4 or later, logged in to the Cloudflare account that owns the domain.
+Requires Node.js 22+ and Wrangler 4+ for the local Worker and deployment.
 
-	npm run build
-	wrangler deploy
-	npm run check
-	node scripts/check.mjs
+```sh
+npm run build
+npm run check
+npm run dev
+CHROME_PATH=/usr/bin/google-chrome node scripts/check.mjs http://localhost:8787
+```
 
-`npm run build` fetches the colo data and writes the site into `dist/`. `wrangler deploy` uploads the Worker and binds the custom domain. `npm run check` runs the repository checks against the build output. `node scripts/check.mjs` opens the live site in headless Chrome and runs the end-to-end checks listed in [docs/development.md](docs/development.md).
+For an existing authorized Cloudflare Worker, deploy after building with `npm run deploy`. Do not create or replace the existing D1 database for a UI release. First-time deployment and local test details are in [docs/development.md](docs/development.md).
 
-For the first deploy, create the D1 database and apply the schema:
+## Data & documentation
 
-	wrangler d1 create globalnet-analytics
-	wrangler d1 migrations apply globalnet-analytics --remote
-
-Copy the printed `database_id` into `wrangler.jsonc`. See [docs/development.md](docs/development.md) for the full setup and local workflow.
-
-## Documentation
-
-- [docs/README.md](docs/README.md): documentation index
-- [docs/whitepaper.md](docs/whitepaper.md): vision, design, architecture, and roadmap (also in [简体中文](docs/whitepaper.zh-CN.md))
-- [docs/architecture.md](docs/architecture.md): components and request flow
-- [docs/data-pipeline.md](docs/data-pipeline.md): data source, fields, and generated pages
-- [docs/analytics.md](docs/analytics.md): pageview storage, bot filter, and stats queries
-- [docs/endpoints.md](docs/endpoints.md): HTTP API reference
-- [docs/development.md](docs/development.md): setup, build, deploy, local dev, and checks
-- [AGENTS.md](AGENTS.md): guide for AI coding agents
-
-## Data source
-
-Colo data comes from [Netrvin/cloudflare-colo-list](https://github.com/Netrvin/cloudflare-colo-list). The site is not affiliated with Cloudflare.
+- Community inventory: [Netrvin/cloudflare-colo-list](https://github.com/Netrvin/cloudflare-colo-list).
+- Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), public-domain 1:110m land geometry.
+- [HTTP API reference](docs/endpoints.md), [data pipeline](docs/data-pipeline.md), [architecture](docs/architecture.md), [analytics & privacy](docs/analytics.md), [development](docs/development.md), [whitepaper](docs/whitepaper.md).

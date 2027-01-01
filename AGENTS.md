@@ -6,7 +6,7 @@ Guide for AI coding agents. Open the linked topic doc for the part you are chang
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Fetch colo data and regenerate `dist/` |
+| `npm run build` | Fetch, validate colo data and regenerate `dist/` |
 | `npm run deploy` | Upload the Worker and `dist/` to Cloudflare |
 | `npm run dev` | Serve Worker and `dist/` at `http://localhost:8787` |
 | `npm run check` | Repo checks: no deps, docs match build, links, routes |
@@ -38,11 +38,11 @@ No `npm install` step and no dependencies. Wrangler 4+ on `PATH`; the browser ch
 
 `npm run check` (offline, after `npm run build`) and `node scripts/check.mjs` (after deploy, or against `http://localhost:8787`) fail on:
 
-- Worker has no imports or dependencies; generated pages reference no external assets and set no cookies (the check allows only Cloudflare's zone-injected `static.cloudflareinsights.com`).
+- Worker has no imports or dependencies; generated pages reference only first-party assets and set no cookies (the check allows only Cloudflare's zone-injected `static.cloudflareinsights.com`).
 - API responses set `cache-control: no-store`.
-- Colo data comes from the upstream URL only; `dist/` has no local colo copy.
-- Build output counts (346 colos, 136 countries, 310 mapped with coordinates, 9 regions) match `/api/colos.json` and the rendered pages.
+- Colo data comes from the upstream URL only; no hand-maintained colo list. The Natural Earth land outline is vendored separately.
+- Build output counts are derived from the current validated upstream inventory and match `/api/colos.json` and rendered pages.
 - `scripts/check.mjs` overrides the headless Chrome User-Agent so visits are classed as `chrome`, not `bot`.
-- No page contains `undefined` or `NaN`, including colos that lack coordinates upstream.
+- No page contains `undefined` or `NaN`, including colos that lack coordinates upstream. Search results and map filters agree.
 
 Do not duplicate these as prose; if you add a rule that can be checked, add the check here and delete the prose.

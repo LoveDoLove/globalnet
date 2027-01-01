@@ -19,4 +19,4 @@ Start with the [README](../README.md) for an overview.
 - `architecture.md`, `data-pipeline.md`, `analytics.md`, and `endpoints.md` are reference pages. Update them in the same commit as the code they describe.
 - `development.md` is a how-to. Every command in it must run as written.
 
-Counts in the docs come from `dist/api/colos.json` and the build. If you change the data source or the build, run `npm run build`, then `node scripts/check.mjs`; the check fails when the docs' numbers and the site disagree.
+Inventory counts are derived from the current build, not hard-coded in documentation. Run `npm run build` and `npm run check`, then the browser check.

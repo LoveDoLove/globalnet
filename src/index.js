@@ -24,27 +24,78 @@ function refHost(ref) {
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
+// Best-effort per-isolate budget: protects D1 from accidental loops and floods
+// without adding a service or persistent visitor identifier. Not a global limiter.
+let windowStart = 0;
+let writes = 0;
+const clients = new Map();
+function allowBeacon(req) {
+  const minute = Math.floor(Date.now() / 60_000);
+  if (minute !== windowStart) { windowStart = minute; writes = 0; clients.clear(); }
+  if (writes >= 120) return false;
+  // Only a short-lived, non-logged hash is used; no IP is stored in D1.
+  let hash = 2166136261;
+  for (const c of (req.headers.get("cf-connecting-ip") || "unknown")) { hash ^= c.charCodeAt(0); hash = Math.imul(hash, 16777619); }
+  const count = clients.get(hash) || 0;
+  if (count >= 12) return false;
+  writes++;
+  clients.set(hash, count + 1);
+  return true;
+}
+
+async function readBeacon(req) {
+  if (!req.body) return {};
+  const advertised = Number(req.headers.get("content-length") || 0);
+  if (advertised > 2048) return null;
+  const reader = req.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 2048) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    const value = JSON.parse(new TextDecoder().decode(bytes));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch { return null; } finally { reader.releaseLock(); }
+}
+
+const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
 
     if (path === "/api/whereami") {
+      // Preserve the existing API fields. The interface displays only edge and
+      // request metadata, never the address or an inferred physical location.
+      const cf = req.cf || {};
       const ip = req.headers.get("cf-connecting-ip") || "";
-      const colo = req.cf?.colo || "";
-      const loc = req.cf?.country || "";
-      console.log(JSON.stringify({ event: "whereami", colo, country: loc }));
-      return json({ ip, colo, country: loc });
+      const colo = typeof cf.colo === "string" && /^[A-Z]{3}$/.test(cf.colo) ? cf.colo : "";
+      const country = typeof cf.country === "string" && /^[A-Z]{2}$/.test(cf.country) ? cf.country : "";
+      const protocol = typeof cf.httpProtocol === "string" ? cf.httpProtocol.slice(0, 24) : "";
+      const tls = typeof cf.tlsVersion === "string" ? cf.tlsVersion.slice(0, 24) : "";
+      const rttMs = Number.isFinite(cf.clientTcpRtt) && cf.clientTcpRtt >= 0 ? Math.round(cf.clientTcpRtt) : null;
+      return json({ ip, colo, country, protocol, tls, rttMs });
     }
 
     if (path === "/api/hit" && req.method === "POST") {
-      // Pageview beacon: one insert per call. Counts are raw rows and are not deduplicated.
-      let body = {};
-      try {
-        body = await req.json();
-      } catch {}
-      const ua = req.headers.get("user-agent") || "";
-      const p = String(body.path || "/").slice(0, 200);
+      // Reject cross-origin or oversized payloads before D1. Existing valid
+      // beacon clients retain the same 204 response, including sampled hits.
+      const origin = req.headers.get("origin");
+      if ((origin && origin !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return noContent();
+      const body = await readBeacon(req);
+      if (!body) return noContent();
+      const p = typeof body.path === "string" ? body.path : "/";
+      if (!/^\/(?:stats\/?|c\/[A-Z]{3}\/?)?$/.test(p) || !allowBeacon(req)) return noContent();
+      const ua = (req.headers.get("user-agent") || "").slice(0, 512);
       const cls = uaClass(ua);
       const isBot = cls === "bot" ? 1 : 0;
       try {
@@ -56,15 +107,15 @@ export default {
             p,
             String(req.cf?.colo || "").slice(0, 8),
             String(req.cf?.country || "").slice(0, 8),
-            refHost(String(body.ref || "")),
+            refHost(typeof body.ref === "string" ? body.ref : ""),
             cls,
             isBot
           )
           .run();
-      } catch (e) {
-        console.log(JSON.stringify({ event: "hit_error", message: String(e).slice(0, 200) }));
+      } catch {
+        console.log(JSON.stringify({ event: "hit_error" }));
       }
-      return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+      return noContent();
     }
 
     if (path === "/api/stats") {
@@ -107,8 +158,9 @@ export default {
           uaSplit: uaSplit.results || [],
           botHits: bots?.n || 0,
         });
-      } catch (e) {
-        return json({ error: String(e).slice(0, 300) }, 500);
+      } catch {
+        console.log(JSON.stringify({ event: "stats_error" }));
+        return json({ error: "Traffic statistics are temporarily unavailable." }, 500);
       }
     }
 
